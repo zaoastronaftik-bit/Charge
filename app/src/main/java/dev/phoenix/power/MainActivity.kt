@@ -156,7 +156,7 @@ private fun Section(title: String, content: @Composable ColumnScope.() -> Unit) 
 }
 
 private fun openSettings(context: Context, vararg actions: String) {
-    for (action in actions + Settings.ACTION_SETTINGS) {
+    for (action in actions.toList() + Settings.ACTION_SETTINGS) {
         try { context.startActivity(Intent(action)); return }
         catch (_: ActivityNotFoundException) { }
         catch (_: SecurityException) { }
