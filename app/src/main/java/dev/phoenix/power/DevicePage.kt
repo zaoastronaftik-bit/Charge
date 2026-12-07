@@ -166,7 +166,7 @@ internal fun DevicePage() {
                 Text("Автоматическая регулировка яркости",
                     style = MaterialTheme.typography.bodySmall)
             }
-            Switch(
+            PhoenixSwitch(
                 checked = state.automaticBrightness,
                 enabled = !settingBusy,
                 onCheckedChange = { enabled ->
@@ -204,7 +204,7 @@ internal fun DevicePage() {
                 Text("Автоматическая ориентация экрана",
                     style = MaterialTheme.typography.bodySmall)
             }
-            Switch(
+            PhoenixSwitch(
                 checked = state.autoRotate,
                 enabled = !settingBusy,
                 onCheckedChange = { enabled ->
@@ -251,7 +251,7 @@ internal fun DevicePage() {
                 Text("Системный отклик при касаниях",
                     style = MaterialTheme.typography.bodySmall)
             }
-            Switch(checked = state.haptic, enabled = !settingBusy,
+            PhoenixSwitch(checked = state.haptic, enabled = !settingBusy,
                 onCheckedChange = { enabled ->
                     applySetting("Тактильная отдача") {
                         val value = if (enabled) 1 else 0
@@ -269,7 +269,7 @@ internal fun DevicePage() {
                 Text("Индикатор нажатий поверх экрана",
                     style = MaterialTheme.typography.bodySmall)
             }
-            Switch(checked = state.showTouches, enabled = !settingBusy,
+            PhoenixSwitch(checked = state.showTouches, enabled = !settingBusy,
                 onCheckedChange = { enabled ->
                     applySetting("Отображение касаний") {
                         val value = if (enabled) 1 else 0
@@ -328,7 +328,7 @@ internal fun DevicePage() {
                 Text("Пока устройство подключено к питанию · root",
                     style = MaterialTheme.typography.bodySmall)
             }
-            Switch(checked = state.stayAwakeWhileCharging, enabled = !stayAwakeBusy,
+            PhoenixSwitch(checked = state.stayAwakeWhileCharging, enabled = !stayAwakeBusy,
                 onCheckedChange = { enabled ->
                     stayAwakeBusy = true
                     scope.launch {

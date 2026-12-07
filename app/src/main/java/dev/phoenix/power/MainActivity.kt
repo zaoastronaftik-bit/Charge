@@ -379,16 +379,10 @@ private fun Section(title: String, content: @Composable ColumnScope.() -> Unit) 
 
 @Composable
 private fun CheckedSwitch(checked: Boolean, onChange: ((Boolean) -> Unit)?) {
-    Switch(
+    PhoenixSwitch(
         checked = checked,
-        onCheckedChange = onChange,
-        thumbContent = {
-            Icon(
-                imageVector = if (checked) Icons.Filled.Check else Icons.Filled.Close,
-                contentDescription = null,
-                modifier = Modifier.size(SwitchDefaults.IconSize)
-            )
-        }
+        enabled = onChange != null,
+        onCheckedChange = onChange ?: {}
     )
 }
 

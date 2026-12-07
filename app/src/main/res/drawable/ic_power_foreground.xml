@@ -1,0 +1,21 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <!-- Foreground kept inside Android adaptive-icon safe zone -->
+    <path android:fillColor="#00000000" android:strokeColor="#35425E"
+        android:strokeWidth="3.1" android:strokeLineCap="round"
+        android:pathData="M29,54 A25,25 0,1 1,79 54 A25,25 0,1 1,29 54"/>
+    <path android:fillColor="#00000000" android:strokeColor="#C8D6FF"
+        android:strokeWidth="4.3" android:strokeLineCap="round"
+        android:pathData="M46,30 A25,25 0,0 1,77 45"/>
+    <path android:fillColor="#00000000" android:strokeColor="#AFC2FF"
+        android:strokeWidth="4.3" android:strokeLineCap="round"
+        android:pathData="M31,61 A25,25 0,0 0,60 78"/>
+    <path android:fillColor="#00000000" android:strokeColor="#ECF2FF"
+        android:strokeWidth="3.3" android:strokeLineJoin="round"
+        android:pathData="M40,46 C38,46 36,48 36,50 L36,61 C36,63 38,65 40,65 L67,65 C69,65 71,63 71,61 L71,50 C71,48 69,46 67,46 Z"/>
+    <path android:fillColor="#ECF2FF"
+        android:pathData="M72,51 L74,51 C76,51 77,53 77,55 L77,57 C77,59 76,61 74,61 L72,61 Z"/>
+    <path android:fillColor="#F4F7FF"
+        android:pathData="M58,33 L46,55 L54,55 L51,71 L65,51 L57,51 Z"/>
+</vector>
