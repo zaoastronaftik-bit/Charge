@@ -14,8 +14,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Check
@@ -107,64 +107,110 @@ private fun PowerApp(dynamic: Boolean, onDynamic: (Boolean) -> Unit) {
     var page by rememberSaveable { mutableIntStateOf(0) }
     var simulated by rememberSaveable { mutableStateOf(false) }
     var demoLevel by rememberSaveable { mutableFloatStateOf(80f) }
-    val titles = listOf("Обзор", "Питание", "Лаборатория")
-    val icons = listOf(Icons.Filled.Home, Icons.Filled.Settings, Icons.Filled.Info)
+    val titles = listOf("Обзор", "Питание", "Устройство", "Лаборатория")
+    val icons = listOf(Icons.Filled.Home, Icons.Filled.Settings, Icons.Filled.Info, Icons.Filled.Check)
     Scaffold(
         topBar = { TopAppBar(title = { Column { Text("Phoenix Power", fontWeight = FontWeight.SemiBold); Text(titles[page], style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) } }) },
         bottomBar = { NavigationBar { titles.forEachIndexed { index, label -> NavigationBarItem(selected = page == index, onClick = { page = index }, icon = { Icon(icons[index], contentDescription = null) }, label = { Text(label) }) } } },
-    ) { padding ->
-        key(page) {
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    ) { innerPadding ->
+        // Scaffold insets must be applied BEFORE the scrollable; otherwise the
+        // bottom bar overlays the page and the top content can be clipped.
+        LazyColumn(
+            modifier = Modifier.fillMaxSize().padding(innerPadding),
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
             when (page) {
-                0 -> Overview(context, battery, saverBusy, onSaverChange)
-                1 -> Controls(context, battery, saverBusy, onSaverChange)
-                2 -> {
-                    Lab(simulated, demoLevel, { simulated = it }, { demoLevel = it }, { simulated = false; demoLevel = 80f }, battery.level)
-                    Section("Оформление") {
-                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                            Column(Modifier.weight(1f)) {
-                                Text("Цвета обоев", style = MaterialTheme.typography.titleMedium)
-                                Text("Material You / системная палитра", style = MaterialTheme.typography.bodySmall)
+                0 -> {
+                    item(key = "battery") { BatteryHero(battery) }
+                    item(key = "saver") { SaverCard(context, battery, saverBusy, onSaverChange) }
+                    item(key = "measurements") { MeasurementCards(battery) }
+                }
+                1 -> item(key = "controls") { Controls(context, battery, saverBusy, onSaverChange) }
+                2 -> item(key = "device") { DevicePage() }
+                3 -> {
+                    item(key = "lab") {
+                        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Lab(simulated, demoLevel, { simulated = it },
+                                { demoLevel = it }, { simulated = false; demoLevel = 80f }, battery.level)
+                            Section("Оформление") {
+                                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                    Column(Modifier.weight(1f)) {
+                                        Text("Цвета обоев", style = MaterialTheme.typography.titleMedium)
+                                        Text("Material You / системная палитра", style = MaterialTheme.typography.bodySmall)
+                                    }
+                                    CheckedSwitch(dynamic, onDynamic)
+                                }
                             }
-                            CheckedSwitch(dynamic, onDynamic)
                         }
                     }
                 }
             }
         }
+    }
+
+}
+
+@Composable
+private fun BatteryHero(b: BatterySnapshot) {
+    Card(
+        Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)
+    ) {
+        Row(
+            Modifier.fillMaxWidth().padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            Gauge(b.level, Modifier.size(116.dp))
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(b.statusText, style = MaterialTheme.typography.titleMedium)
+                Text(b.source, style = MaterialTheme.typography.bodyMedium)
+            }
         }
     }
 }
 
 @Composable
-private fun Overview(context: Context, b: BatterySnapshot, saverBusy: Boolean, onSaverChange: (Boolean) -> Unit) {
-    Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)) {
-        Column(Modifier.fillMaxWidth().padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Gauge(b.level, Modifier.size(172.dp))
-            Text(b.statusText, style = MaterialTheme.typography.titleMedium)
-            Text(b.source, style = MaterialTheme.typography.bodyMedium)
-        }
-    }
+private fun SaverCard(
+    context: Context, b: BatterySnapshot, saverBusy: Boolean,
+    onSaverChange: (Boolean) -> Unit
+) {
     Section("Энергосбережение") {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text(if (b.saver) "Включено" else "Выключено", style = MaterialTheme.typography.titleLarge)
-                Text("Фактическое состояние Android · переключение через root", style = MaterialTheme.typography.bodySmall)
+                Text(if (b.saver) "Включено" else "Выключено",
+                    style = MaterialTheme.typography.titleLarge)
+                Text("Состояние Android · управление через root",
+                    style = MaterialTheme.typography.bodySmall)
             }
             CheckedSwitch(b.saver, if (saverBusy) null else onSaverChange)
         }
         if (saverBusy) LinearProgressIndicator(Modifier.fillMaxWidth())
-        OutlinedButton(onClick = { openSettings(context, Settings.ACTION_BATTERY_SAVER_SETTINGS) }, modifier = Modifier.fillMaxWidth()) {
-            Text("Системные настройки")
+        OutlinedButton(
+            onClick = { openSettings(context, Settings.ACTION_BATTERY_SAVER_SETTINGS) },
+            modifier = Modifier.fillMaxWidth()
+        ) { Text("Системные настройки") }
+    }
+}
+
+@Composable
+private fun MeasurementCards(b: BatterySnapshot) {
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Metric("Температура",
+                b.temperature?.let { String.format(Locale.getDefault(), "%.1f °C", it) } ?: "—",
+                Modifier.weight(1f))
+            Metric("Напряжение", b.voltage?.let { "$it мВ" } ?: "—", Modifier.weight(1f))
         }
-    }
-    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        Metric("Температура", b.temperature?.let { String.format(Locale.getDefault(), "%.1f °C", it) } ?: "—", Modifier.weight(1f))
-        Metric("Напряжение", b.voltage?.let { "$it мВ" } ?: "—", Modifier.weight(1f))
-    }
-    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        Metric("Ток батареи", b.current?.let { "${(it / 1000.0).roundToInt()} мА" } ?: "—", Modifier.weight(1f))
-        Metric("Остаток заряда", b.chargeCounter?.let { "${(it / 1000.0).roundToInt()} мА·ч" } ?: "—", Modifier.weight(1f))
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Metric("Ток батареи",
+                b.current?.let { "${(it / 1000.0).roundToInt()} мА" } ?: "—",
+                Modifier.weight(1f))
+            Metric("Остаток заряда",
+                b.chargeCounter?.let { "${(it / 1000.0).roundToInt()} мА·ч" } ?: "—",
+                Modifier.weight(1f))
+        }
     }
 }
 
