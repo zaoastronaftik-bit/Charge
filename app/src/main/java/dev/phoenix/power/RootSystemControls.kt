@@ -41,6 +41,34 @@ internal object RootSystemControls {
                 else "Android отклонил изменение масштаба анимаций")
         }
 
+    /**
+     * Android developer option: keep the display on while AC, USB or wireless
+     * power is connected. Does not bypass device administration policies.
+     */
+    suspend fun setStayAwakeWhileCharging(context: Context, enabled: Boolean): RootOperationResult =
+        withContext(Dispatchers.IO) {
+            if (!runRoot("id -u")) {
+                return@withContext RootOperationResult(
+                    false, "Для управления режимом требуется root-доступ Charge."
+                )
+            }
+            val desired = if (enabled) 7 else 0
+            val applied = runRoot("settings put global stay_on_while_plugged_in $desired")
+            val actual = Settings.Global.getInt(
+                context.contentResolver, Settings.Global.STAY_ON_WHILE_PLUGGED_IN, -1
+            )
+            val verified = actual == desired
+            RootOperationResult(
+                applied && verified,
+                if (applied && verified) {
+                    if (enabled) "Экран будет оставаться включённым при зарядке"
+                    else "Постоянное включение экрана при зарядке отключено"
+                } else {
+                    "Прошивка не приняла настройку. Текущее значение: $actual"
+                }
+            )
+        }
+
     private fun runRoot(command: String): Boolean {
         var process: Process? = null
         return try {

@@ -10,12 +10,23 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.Canvas
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.togetherWith
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Check
@@ -51,14 +62,14 @@ class MainActivity : ComponentActivity() {
             val scheme = when (palette) {
                 1 -> if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
                 else -> if (dark) darkColorScheme(
-                    primary = Color(0xFFB8C6FF), onPrimary = Color(0xFF20306A),
-                    primaryContainer = Color(0xFF354580), onPrimaryContainer = Color(0xFFDCE1FF),
+                    primary = Color(0xFFB4C4F9), onPrimary = Color(0xFF1B2C5E),
+                    primaryContainer = Color(0xFF2D3445), onPrimaryContainer = Color(0xFFDCE1FF),
                     secondary = Color(0xFFC1C5DD), secondaryContainer = Color(0xFF42465A),
                     onSecondaryContainer = Color(0xFFDEE1F9),
                     background = Color(0xFF121318), onBackground = Color(0xFFE4E2E9),
                     surface = Color(0xFF121318), onSurface = Color(0xFFE4E2E9),
                     surfaceVariant = Color(0xFF444650), onSurfaceVariant = Color(0xFFC6C5D0),
-                    surfaceContainer = Color(0xFF1E2027), surfaceContainerHigh = Color(0xFF292B33),
+                    surfaceContainer = Color(0xFF1C1F25), surfaceContainerHigh = Color(0xFF272A32),
                     outline = Color(0xFF90919C)
                 ) else lightColorScheme(
                     primary = Color(0xFF4D5DA8), onPrimary = Color.White,
@@ -86,7 +97,7 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun PowerApp(dynamic: Boolean, onDynamic: (Boolean) -> Unit) {
     val context = LocalContext.current
-    val battery by rememberBattery(context)
+    val batteryState = rememberBattery(context)
     val scope = rememberCoroutineScope()
     var saverBusy by remember { mutableStateOf(false) }
     val onSaverChange: (Boolean) -> Unit = { enabled ->
@@ -105,47 +116,90 @@ private fun PowerApp(dynamic: Boolean, onDynamic: (Boolean) -> Unit) {
         }
     }
     var page by rememberSaveable { mutableIntStateOf(0) }
+    var showPreview by rememberSaveable { mutableStateOf(false) }
     var simulated by rememberSaveable { mutableStateOf(false) }
     var demoLevel by rememberSaveable { mutableFloatStateOf(80f) }
-    val titles = listOf("Обзор", "Питание", "Устройство", "Лаборатория")
+    val titles = listOf("Обзор", "Питание", "Устройство", "Настройки")
     val icons = listOf(Icons.Filled.Home, Icons.Filled.Settings, Icons.Filled.Info, Icons.Filled.Check)
     Scaffold(
-        topBar = { TopAppBar(title = { Column { Text("Phoenix Power", fontWeight = FontWeight.SemiBold); Text(titles[page], style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) } }) },
-        bottomBar = { NavigationBar { titles.forEachIndexed { index, label -> NavigationBarItem(selected = page == index, onClick = { page = index }, icon = { Icon(icons[index], contentDescription = null) }, label = { Text(label) }) } } },
+        topBar = {
+            TopAppBar(title = {
+                Column {
+                    Text("Phoenix Power", fontWeight = FontWeight.SemiBold)
+                    AnimatedContent(
+                        targetState = titles[page],
+                        transitionSpec = { fadeIn(tween(150)) togetherWith fadeOut(tween(100)) },
+                        label = "title change"
+                    ) { section ->
+                        Text(section, style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+            })
+        },
+        bottomBar = {
+            NavigationBar(containerColor = MaterialTheme.colorScheme.surface,
+                tonalElevation = 0.dp) {
+                titles.forEachIndexed { index, label ->
+                    NavigationBarItem(selected = page == index, onClick = { page = index },
+                        icon = { Icon(icons[index], contentDescription = null) },
+                        label = { Text(label, maxLines = 1) })
+                }
+            }
+        },
     ) { innerPadding ->
-        // Scaffold insets must be applied BEFORE the scrollable; otherwise the
-        // bottom bar overlays the page and the top content can be clipped.
+        // Each page gets an independent list state; switching from a long page
+        // no longer leaves the next page scrolled below its actual content.
+        key(page) {
         LazyColumn(
+            state = rememberLazyListState(),
             modifier = Modifier.fillMaxSize().padding(innerPadding),
             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             when (page) {
                 0 -> {
-                    item(key = "battery") { BatteryHero(battery) }
-                    item(key = "saver") { SaverCard(context, battery, saverBusy, onSaverChange) }
-                    item(key = "measurements") { MeasurementCards(battery) }
+                    item(key = "battery") { BatteryHero(batteryState.value) }
+                    item(key = "saver") { SaverCard(context, batteryState.value, saverBusy, onSaverChange) }
+                    item(key = "measurements") { MeasurementCards(batteryState.value) }
                 }
-                1 -> item(key = "controls") { Controls(context, battery, saverBusy, onSaverChange) }
+                1 -> item(key = "controls") { Controls(context, batteryState.value, saverBusy, onSaverChange) }
                 2 -> item(key = "device") { DevicePage() }
                 3 -> {
-                    item(key = "lab") {
+                    item(key = "appearance") {
                         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                            Lab(simulated, demoLevel, { simulated = it },
-                                { demoLevel = it }, { simulated = false; demoLevel = 80f }, battery.level)
                             Section("Оформление") {
                                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                                     Column(Modifier.weight(1f)) {
-                                        Text("Цвета обоев", style = MaterialTheme.typography.titleMedium)
-                                        Text("Material You / системная палитра", style = MaterialTheme.typography.bodySmall)
+                                        Text("Material You", style = MaterialTheme.typography.titleMedium)
+                                        Text("Использовать системные цвета", style = MaterialTheme.typography.bodySmall)
                                     }
                                     CheckedSwitch(dynamic, onDynamic)
+                                }
+                            }
+                            Section("Предпросмотр") {
+                                Text("Тестовые показатели только внутри приложения",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                OutlinedButton(onClick = { showPreview = !showPreview },
+                                    modifier = Modifier.fillMaxWidth()) {
+                                    Text(if (showPreview) "Скрыть предпросмотр" else "Открыть предпросмотр")
+                                }
+                                AnimatedVisibility(visible = showPreview,
+                                    enter = fadeIn(tween(160)) + expandVertically(tween(220)),
+                                    exit = fadeOut(tween(120)) + shrinkVertically(tween(180))) {
+                                    Column {
+                                        Lab(simulated, demoLevel, { simulated = it },
+                                            { demoLevel = it },
+                                            { simulated = false; demoLevel = 80f }, batteryState.value.level)
+                                    }
                                 }
                             }
                         }
                     }
                 }
             }
+        }
         }
     }
 
@@ -155,17 +209,23 @@ private fun PowerApp(dynamic: Boolean, onDynamic: (Boolean) -> Unit) {
 private fun BatteryHero(b: BatterySnapshot) {
     Card(
         Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
+        shape = RoundedCornerShape(24.dp),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f))
     ) {
         Row(
             Modifier.fillMaxWidth().padding(16.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            Gauge(b.level, Modifier.size(116.dp))
+            Gauge(b.level, Modifier.size(104.dp))
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(b.statusText, style = MaterialTheme.typography.titleMedium)
-                Text(b.source, style = MaterialTheme.typography.bodyMedium)
+                Text("АККУМУЛЯТОР", style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(b.statusText, style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold)
+                Text(b.source, style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     }
@@ -272,7 +332,11 @@ private fun Lab(enabled: Boolean, level: Float, onEnabled: (Boolean) -> Unit, on
 @Composable
 private fun Gauge(level: Int?, modifier: Modifier = Modifier) {
     val color = MaterialTheme.colorScheme.primary
-    val progress = (level ?: 0).coerceIn(0, 100) * 3.6f
+    val progress by animateFloatAsState(
+        targetValue = (level ?: 0).coerceIn(0, 100) * 3.6f,
+        animationSpec = tween(420, easing = FastOutSlowInEasing),
+        label = "battery arc"
+    )
     val track = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f)
     Box(modifier, contentAlignment = Alignment.Center) {
         Canvas(Modifier.fillMaxSize().padding(8.dp)) {
@@ -284,18 +348,33 @@ private fun Gauge(level: Int?, modifier: Modifier = Modifier) {
             val sweep = progress
             if (sweep > 0) drawArc(color, -90f, sweep, false, position, arcSize, style = Stroke(width, cap = StrokeCap.Round))
         }
-        Text(level?.let { "$it%" } ?: "—", fontSize = 43.sp, fontWeight = FontWeight.SemiBold)
+        Text(level?.let { "$it%" } ?: "—", fontSize = 34.sp, fontWeight = FontWeight.SemiBold)
     }
 }
 
 @Composable
 private fun Metric(label: String, value: String, modifier: Modifier = Modifier) {
-    Card(modifier, colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) { Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) { Text(label, style = MaterialTheme.typography.labelMedium); Text(value, style = MaterialTheme.typography.titleLarge) } }
+    Card(modifier, shape = RoundedCornerShape(20.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(label, style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(value, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Medium)
+        }
+    }
 }
 
 @Composable
 private fun Section(title: String, content: @Composable ColumnScope.() -> Unit) {
-    Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) { Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) { Text(title, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary); content() } }
+    Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(22.dp),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = .22f)),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
+        Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text(title, style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold)
+            content()
+        }
+    }
 }
 
 @Composable
