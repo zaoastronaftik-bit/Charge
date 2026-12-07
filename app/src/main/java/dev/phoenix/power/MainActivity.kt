@@ -46,6 +46,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.launch
 import java.util.Locale
 import kotlin.math.roundToInt
 
@@ -96,6 +97,23 @@ class MainActivity : ComponentActivity() {
 private fun PowerApp(dynamic: Boolean, onDynamic: (Boolean) -> Unit) {
     val context = LocalContext.current
     val battery by rememberBattery(context)
+    val scope = rememberCoroutineScope()
+    var saverBusy by remember { mutableStateOf(false) }
+    val onSaverChange: (Boolean) -> Unit = { enabled ->
+        if (!saverBusy) {
+            saverBusy = true
+            scope.launch {
+                try {
+                    val result = RootPowerSaver.setEnabled(context, enabled)
+                    Toast.makeText(context, result.message, Toast.LENGTH_LONG).show()
+                } catch (_: Exception) {
+                    Toast.makeText(context, "Не удалось изменить режим энергосбережения", Toast.LENGTH_LONG).show()
+                } finally {
+                    saverBusy = false
+                }
+            }
+        }
+    }
     var page by rememberSaveable { mutableIntStateOf(0) }
     var simulated by rememberSaveable { mutableStateOf(false) }
     var demoLevel by rememberSaveable { mutableFloatStateOf(80f) }
@@ -117,8 +135,8 @@ private fun PowerApp(dynamic: Boolean, onDynamic: (Boolean) -> Unit) {
         ) { currentPage ->
             Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 when (currentPage) {
-                    0 -> Overview(context, battery)
-                    1 -> Controls(context, battery)
+                    0 -> Overview(context, battery, saverBusy, onSaverChange)
+                    1 -> Controls(context, battery, saverBusy, onSaverChange)
                     2 -> {
                         Lab(simulated, demoLevel, { simulated = it }, { demoLevel = it }, { simulated = false; demoLevel = 80f }, battery.level)
                         Section("Оформление") {
@@ -138,7 +156,7 @@ private fun PowerApp(dynamic: Boolean, onDynamic: (Boolean) -> Unit) {
 }
 
 @Composable
-private fun Overview(context: Context, b: BatterySnapshot) {
+private fun Overview(context: Context, b: BatterySnapshot, saverBusy: Boolean, onSaverChange: (Boolean) -> Unit) {
     Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)) {
         Column(Modifier.fillMaxWidth().padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Gauge(b.level, Modifier.size(172.dp))
@@ -152,12 +170,13 @@ private fun Overview(context: Context, b: BatterySnapshot) {
                 AnimatedContent(targetState = b.saver, label = "power saver status") { active ->
                     Text(if (active) "Включено" else "Выключено", style = MaterialTheme.typography.titleLarge)
                 }
-                Text("Фактическое состояние Android", style = MaterialTheme.typography.bodySmall)
+                Text("Фактическое состояние Android · переключение через root", style = MaterialTheme.typography.bodySmall)
             }
-            Icon(if (b.saver) Icons.Filled.Check else Icons.Filled.Settings, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+            CheckedSwitch(b.saver, if (saverBusy) null else onSaverChange)
         }
-        Button(onClick = { openSettings(context, Settings.ACTION_BATTERY_SAVER_SETTINGS) }, modifier = Modifier.fillMaxWidth()) {
-            Text("Управление режимом")
+        if (saverBusy) LinearProgressIndicator(Modifier.fillMaxWidth())
+        OutlinedButton(onClick = { openSettings(context, Settings.ACTION_BATTERY_SAVER_SETTINGS) }, modifier = Modifier.fillMaxWidth()) {
+            Text("Системные настройки")
         }
     }
     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -171,17 +190,18 @@ private fun Overview(context: Context, b: BatterySnapshot) {
 }
 
 @Composable
-private fun Controls(context: Context, b: BatterySnapshot) {
+private fun Controls(context: Context, b: BatterySnapshot, saverBusy: Boolean, onSaverChange: (Boolean) -> Unit) {
     Section("Энергосбережение") {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(if (b.saver) "Режим активен" else "Режим не активен", style = MaterialTheme.typography.titleMedium)
                 Text("Состояние системы", style = MaterialTheme.typography.bodySmall)
             }
-            CheckedSwitch(b.saver, null)
+            CheckedSwitch(b.saver, if (saverBusy) null else onSaverChange)
         }
-        Text("Изменение режима выполняется в настройках Android с учётом политик устройства.")
-        Button(onClick = { openSettings(context, Settings.ACTION_BATTERY_SAVER_SETTINGS) }, modifier = Modifier.fillMaxWidth()) { Text("Управление энергосбережением") }
+        Text("Включение и выключение через root; результат проверяется по состоянию Android.")
+        if (saverBusy) LinearProgressIndicator(Modifier.fillMaxWidth())
+        OutlinedButton(onClick = { openSettings(context, Settings.ACTION_BATTERY_SAVER_SETTINGS) }, modifier = Modifier.fillMaxWidth()) { Text("Системные настройки энергосбережения") }
     }
     Section("Зарядка") {
         Text(b.source, style = MaterialTheme.typography.titleMedium)
