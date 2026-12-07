@@ -9,16 +9,6 @@ import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.animateContentSize
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideOutHorizontally
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -123,34 +113,25 @@ private fun PowerApp(dynamic: Boolean, onDynamic: (Boolean) -> Unit) {
         topBar = { TopAppBar(title = { Column { Text("Phoenix Power", fontWeight = FontWeight.SemiBold); Text(titles[page], style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) } }) },
         bottomBar = { NavigationBar { titles.forEachIndexed { index, label -> NavigationBarItem(selected = page == index, onClick = { page = index }, icon = { Icon(icons[index], contentDescription = null) }, label = { Text(label) }) } } },
     ) { padding ->
-        AnimatedContent(
-            targetState = page,
-            modifier = Modifier.fillMaxSize().padding(padding),
-            transitionSpec = {
-                val direction = if (targetState > initialState) 1 else -1
-                (fadeIn(tween(220)) + slideInHorizontally(tween(280)) { it / 10 * direction })
-                    .togetherWith(fadeOut(tween(120)) + slideOutHorizontally(tween(220)) { -it / 12 * direction })
-            },
-            label = "navigation"
-        ) { currentPage ->
-            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                when (currentPage) {
-                    0 -> Overview(context, battery, saverBusy, onSaverChange)
-                    1 -> Controls(context, battery, saverBusy, onSaverChange)
-                    2 -> {
-                        Lab(simulated, demoLevel, { simulated = it }, { demoLevel = it }, { simulated = false; demoLevel = 80f }, battery.level)
-                        Section("Оформление") {
-                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                                Column(Modifier.weight(1f)) {
-                                    Text("Цвета обоев", style = MaterialTheme.typography.titleMedium)
-                                    Text("Material You / системная палитра", style = MaterialTheme.typography.bodySmall)
-                                }
-                                CheckedSwitch(dynamic, onDynamic)
+        key(page) {
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            when (page) {
+                0 -> Overview(context, battery, saverBusy, onSaverChange)
+                1 -> Controls(context, battery, saverBusy, onSaverChange)
+                2 -> {
+                    Lab(simulated, demoLevel, { simulated = it }, { demoLevel = it }, { simulated = false; demoLevel = 80f }, battery.level)
+                    Section("Оформление") {
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Text("Цвета обоев", style = MaterialTheme.typography.titleMedium)
+                                Text("Material You / системная палитра", style = MaterialTheme.typography.bodySmall)
                             }
+                            CheckedSwitch(dynamic, onDynamic)
                         }
                     }
                 }
             }
+        }
         }
     }
 }
@@ -167,9 +148,7 @@ private fun Overview(context: Context, b: BatterySnapshot, saverBusy: Boolean, o
     Section("Энергосбережение") {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                AnimatedContent(targetState = b.saver, label = "power saver status") { active ->
-                    Text(if (active) "Включено" else "Выключено", style = MaterialTheme.typography.titleLarge)
-                }
+                Text(if (b.saver) "Включено" else "Выключено", style = MaterialTheme.typography.titleLarge)
                 Text("Фактическое состояние Android · переключение через root", style = MaterialTheme.typography.bodySmall)
             }
             CheckedSwitch(b.saver, if (saverBusy) null else onSaverChange)
@@ -222,11 +201,9 @@ private fun Lab(enabled: Boolean, level: Float, onEnabled: (Boolean) -> Unit, on
                 Text("Предпросмотр строки состояния", style = MaterialTheme.typography.labelMedium)
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.End) {
                     val shown = if (enabled) level.roundToInt() else actual
-                    AnimatedContent(targetState = shown, label = "preview percent") { value ->
-                        Text(value?.let { "$it%" } ?: "—", style = MaterialTheme.typography.labelLarge)
-                    }
+                    Text(shown?.let { "$it%" } ?: "—", style = MaterialTheme.typography.labelLarge)
                     Spacer(Modifier.width(6.dp))
-                    val fill by animateFloatAsState((shown ?: 0) / 100f, tween(200), label = "battery icon fill")
+                    val fill = (shown ?: 0) / 100f
                     val ink = MaterialTheme.colorScheme.onSurface
                     Canvas(Modifier.size(25.dp, 14.dp)) {
                         val stroke = 1.5.dp.toPx()
@@ -248,8 +225,8 @@ private fun Lab(enabled: Boolean, level: Float, onEnabled: (Boolean) -> Unit, on
 
 @Composable
 private fun Gauge(level: Int?, modifier: Modifier = Modifier) {
-    val color by animateColorAsState(MaterialTheme.colorScheme.primary, tween(300), label = "gauge color")
-    val progress by animateFloatAsState((level ?: 0) * 3.6f, tween(600), label = "gauge progress")
+    val color = MaterialTheme.colorScheme.primary
+    val progress = (level ?: 0).coerceIn(0, 100) * 3.6f
     val track = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f)
     Box(modifier, contentAlignment = Alignment.Center) {
         Canvas(Modifier.fillMaxSize().padding(8.dp)) {
@@ -261,9 +238,7 @@ private fun Gauge(level: Int?, modifier: Modifier = Modifier) {
             val sweep = progress
             if (sweep > 0) drawArc(color, -90f, sweep, false, position, arcSize, style = Stroke(width, cap = StrokeCap.Round))
         }
-        AnimatedContent(targetState = level, transitionSpec = { fadeIn(tween(200)).togetherWith(fadeOut(tween(120))) }, label = "charge value") { value ->
-            Text(value?.let { "$it%" } ?: "—", fontSize = 43.sp, fontWeight = FontWeight.SemiBold)
-        }
+        Text(level?.let { "$it%" } ?: "—", fontSize = 43.sp, fontWeight = FontWeight.SemiBold)
     }
 }
 
@@ -274,7 +249,7 @@ private fun Metric(label: String, value: String, modifier: Modifier = Modifier) 
 
 @Composable
 private fun Section(title: String, content: @Composable ColumnScope.() -> Unit) {
-    Card(Modifier.fillMaxWidth().animateContentSize(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) { Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) { Text(title, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary); content() } }
+    Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) { Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) { Text(title, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary); content() } }
 }
 
 @Composable
