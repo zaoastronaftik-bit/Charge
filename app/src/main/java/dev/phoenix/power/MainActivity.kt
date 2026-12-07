@@ -117,7 +117,7 @@ private fun PowerApp(dynamic: Boolean, onDynamic: (Boolean) -> Unit) {
         ) { currentPage ->
             Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 when (currentPage) {
-                    0 -> Overview(battery)
+                    0 -> Overview(context, battery)
                     1 -> Controls(context, battery)
                     2 -> {
                         Lab(simulated, demoLevel, { simulated = it }, { demoLevel = it }, { simulated = false; demoLevel = 80f }, battery.level)
@@ -138,12 +138,26 @@ private fun PowerApp(dynamic: Boolean, onDynamic: (Boolean) -> Unit) {
 }
 
 @Composable
-private fun Overview(b: BatterySnapshot) {
+private fun Overview(context: Context, b: BatterySnapshot) {
     Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)) {
         Column(Modifier.fillMaxWidth().padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Gauge(b.level, Modifier.size(172.dp))
             Text(b.statusText, style = MaterialTheme.typography.titleMedium)
             Text(b.source, style = MaterialTheme.typography.bodyMedium)
+        }
+    }
+    Section("Энергосбережение") {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                AnimatedContent(targetState = b.saver, label = "power saver status") { active ->
+                    Text(if (active) "Включено" else "Выключено", style = MaterialTheme.typography.titleLarge)
+                }
+                Text("Фактическое состояние Android", style = MaterialTheme.typography.bodySmall)
+            }
+            Icon(if (b.saver) Icons.Filled.Check else Icons.Filled.Settings, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+        }
+        Button(onClick = { openSettings(context, Settings.ACTION_BATTERY_SAVER_SETTINGS) }, modifier = Modifier.fillMaxWidth()) {
+            Text("Управление режимом")
         }
     }
     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -153,10 +167,6 @@ private fun Overview(b: BatterySnapshot) {
     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Metric("Ток батареи", b.current?.let { "${(it / 1000.0).roundToInt()} мА" } ?: "—", Modifier.weight(1f))
         Metric("Остаток заряда", b.chargeCounter?.let { "${(it / 1000.0).roundToInt()} мА·ч" } ?: "—", Modifier.weight(1f))
-    }
-    Section("Энергосбережение") {
-        Text(if (b.saver) "Включено" else "Выключено", style = MaterialTheme.typography.titleLarge)
-        Text("Фактическое состояние Android", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
